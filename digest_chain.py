@@ -129,7 +129,33 @@ def _parse_stories(raw: str, source_name: str) -> list[dict]:
     except (json.JSONDecodeError, ValueError):
         return []
 
-
+def _parse_dedup(raw: str) -> list[dict]:
+    """Parse dedup response — no MIN_RELEVANCE filter, more tolerant."""
+    try:
+        clean = re.sub(r"```json|```", "", raw).strip()
+        match = re.search(r"\[.*\]", clean, re.DOTALL)
+        if not match:
+            return []
+        stories = json.loads(match.group())
+        result = []
+        for s in stories:
+            if not isinstance(s, dict) or not s.get("title"):
+                continue
+            try:
+                relevance = max(1, min(5, int(s.get("relevance", 3))))
+            except (ValueError, TypeError):
+                relevance = 3
+            result.append({
+                "title":     s.get("title", "").strip(),
+                "summary":   s.get("summary", "").strip(),
+                "category":  s.get("category", "General").strip(),
+                "relevance": relevance,
+                "source":    s.get("source", "").strip(),
+            })
+        return result
+    except (json.JSONDecodeError, ValueError):
+        return []
+        
 def _chunk_list(lst: list, size: int) -> list[list]:
     return [lst[i:i + size] for i in range(0, len(lst), size)]
 
@@ -203,7 +229,7 @@ def _pass2_deduplicate(stories: list[dict], llm) -> list[dict]:
         raw = chain.invoke({
             "stories_json": json.dumps(stories, indent=2, ensure_ascii=False)
         })
-        deduped = _parse_stories(raw, "")
+        deduped = _parse_dedup(raw)
         # Restore relevance scores (parse_stories normalises them)
         print(f"  After dedup: {len(deduped)} unique stories "
               f"(removed {len(stories) - len(deduped)} duplicates)")
