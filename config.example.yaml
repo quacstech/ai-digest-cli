@@ -1,0 +1,67 @@
+# ─────────────────────────────────────────────
+#  AI Digest CLI — config template
+#  Copy this file to config.yaml and fill in.
+#  config.yaml is gitignored — never committed.
+# ─────────────────────────────────────────────
+
+# Your Anthropic API key — get one at console.anthropic.com
+anthropic_api_key: YOUR_ANTHROPIC_API_KEY_HERE
+
+# How many days back to scan
+days: 7
+
+# Where to save the output PDF
+output_dir: ./content/digest/
+
+# ── Your interest categories ──────────────────
+# Each one becomes a tag on stories in the digest.
+# The description is sent to Claude — be specific.
+interests:
+  - name: Vibe & agentic coding
+    description: >
+      AI-assisted coding tools, vibe coding, agentic coding workflows,
+      Claude Code, Cursor, Windsurf, Copilot, no-code/low-code builders.
+
+  - name: AI agents & automation
+    description: >
+      Multi-agent systems, agentic workflows, agent orchestration,
+      autonomous AI pipelines, agent frameworks.
+
+  - name: QA & testing
+    description: >
+      AI in quality assurance, automated testing, AI-assisted QA,
+      test automation tools, evaluation frameworks.
+
+  - name: Monetising AI
+    description: >
+      Selling AI tools, SaaS products, AI templates, prompt marketplaces,
+      AI product businesses, revenue from AI.
+
+  - name: Non-IT process automation
+    description: >
+      AI automation in non-technical sectors — legal, finance, HR,
+      healthcare, manufacturing, logistics, real estate.
+
+# ── Newsletter senders to scan in Gmail ───────
+newsletters:
+  - sender: theneuron@newsletter.theneurondaily.com
+    name: The Neuron
+  - sender: news@daily.therundown.ai
+    name: The Rundown AI
+  - sender: dan@tldrnewsletter.com
+    name: TLDR AI
+  - sender: bensbites@substack.com
+    name: Ben's Bites
+  - sender: importai@substack.com
+    name: Import AI
+
+# ── Web sources to scrape ─────────────────────
+web_sources:
+  - url: https://techcrunch.com/category/artificial-intelligence/
+    name: TechCrunch AI
+  - url: https://venturebeat.com/ai/
+    name: VentureBeat AI
+  - url: https://news.ycombinator.com
+    name: Hacker News
+  - url: https://www.producthunt.com
+    name: Product Hunt
