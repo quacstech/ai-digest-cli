@@ -1,11 +1,11 @@
 # AI Digest CLI
 
-A Python command-line tool that reads your Gmail newsletters, scrapes configured tech news pages, and generates a personalised AI digest PDF — filtered to your interests using Claude via LangChain.
+A Python command-line tool that reads your Gmail newsletters, scrapes configured tech news pages, and generates a personalised AI digest as a Hugo-compatible Markdown article — filtered to your interests using Claude via LangChain.
 
 ```
 python digest.py
 ```
-→ `digests/digest_2026-04-19.pdf` opens automatically.
+→ `content/digest/digest-2026-04-19.md` ready for Hugo.
 
 ---
 
@@ -14,7 +14,8 @@ python digest.py
 1. **Gmail** — searches your inbox for configured newsletter senders (last N days)
 2. **Web scraper** — fetches configured URLs and extracts article text
 3. **LangChain + Claude** — scores and summarises stories against your interest profile
-4. **ReportLab** — renders a clean, dated PDF grouped by category
+4. **Hugo renderer** — writes a dated Markdown article with front matter,
+   ready to drop into your Hugo content folder
 
 ---
 
@@ -105,7 +106,6 @@ ai-digest-cli/
 ├── gmail_reader.py        ← Gmail OAuth + thread fetching
 ├── web_scraper.py         ← BeautifulSoup URL scraper
 ├── digest_chain.py        ← LangChain + Claude pipeline
-├── pdf_renderer.py        ← ReportLab PDF output
 ├── credentials.json       ← Google OAuth credentials (gitignored)
 ├── token.json             ← Saved Gmail session (gitignored)
 ├── requirements.txt
