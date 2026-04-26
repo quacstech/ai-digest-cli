@@ -155,7 +155,7 @@ def _parse_dedup(raw: str) -> list[dict]:
         return result
     except (json.JSONDecodeError, ValueError):
         return []
-        
+
 def _chunk_list(lst: list, size: int) -> list[list]:
     return [lst[i:i + size] for i in range(0, len(lst), size)]
 
@@ -219,11 +219,18 @@ def _pass2_deduplicate(stories: list[dict], llm) -> list[dict]:
 
     print(f"\n  Pass 2: deduplicating {len(stories)} stories across all sources...")
 
+    # Dedup needs more output space — 29 stories in needs 4k tokens out
+    dedup_llm = ChatAnthropic(
+        model="claude-sonnet-4-6",
+        anthropic_api_key=llm.anthropic_api_key,
+        max_tokens=4000,
+        temperature=0,
+    )
     prompt = ChatPromptTemplate.from_messages([
         ("system", DEDUP_SYSTEM),
         ("human",  DEDUP_USER),
     ])
-    chain = prompt | llm | StrOutputParser()
+    chain = prompt | dedup_llm | StrOutputParser()
 
     try:
         raw = chain.invoke({
