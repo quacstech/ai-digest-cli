@@ -107,6 +107,8 @@ def _parse_stories(raw: str, source_name: str) -> list[dict]:
     """Parse Claude's JSON response, tolerating minor formatting issues."""
     try:
         clean = re.sub(r"```json|```", "", raw).strip()
+        # Strip trailing commas before } or ] which break json.loads
+        clean = re.sub(r",\s*([}\]])", r"\1", clean)
         match = re.search(r"\[.*\]", clean, re.DOTALL)
         if not match:
             return []
