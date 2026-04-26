@@ -1,7 +1,10 @@
 """
 digest_chain.py
 LangChain pipeline: content chunks → Claude → structured story list.
-Processes sources in small sequential batches to stay within rate limits.
+
+Two-pass approach:
+  Pass 1 — each source is scored independently (batched, rate-limit safe)
+  Pass 2 — Claude deduplicates across all sources, merging same-story coverage
 """
 
 import json
@@ -14,61 +17,90 @@ from langchain.schema.output_parser import StrOutputParser
 from pydantic import BaseModel, Field
 
 
-# ── Pydantic schema for a single story ────────────────────────
-class Story(BaseModel):
-    title: str = Field(description="Clear, concise story title")
-    summary: str = Field(description="2-sentence summary in plain language")
-    category: str = Field(description="Matched interest category name")
-    relevance: int = Field(description="Relevance score 1-5", ge=1, le=5)
-    source: str = Field(description="Source name")
-
-
 # ── Token limits ───────────────────────────────────────────────
-# Free tier: 30,000 input tokens/minute
-# Cap each source body to stay well within limits
-MAX_BODY_CHARS = 3000   # ~750 tokens per source
-BATCH_SIZE     = 3      # sources per batch
-BATCH_DELAY    = 20     # seconds to wait between batches
+MAX_BODY_CHARS  = 3000   # ~750 tokens per source
+BATCH_SIZE      = 3      # sources per batch
+BATCH_DELAY     = 20     # seconds between batches
+MIN_RELEVANCE   = 3      # drop anything below this after pass 1
 
 
-# ── Prompt ────────────────────────────────────────────────────
-SYSTEM_PROMPT = """You are an AI news digest agent.
-Your job is to read content from newsletters and web pages, then extract
-stories that match the user's interest categories.
+# ── Pass 1 prompt — extract from a single source ──────────────
+EXTRACT_SYSTEM = """You are a strict AI news digest agent.
+Extract ONLY stories that are directly and specifically useful to the user.
+Be very selective — it is better to return nothing than to include weak matches.
 
 Rules:
-- Only extract stories that clearly match at least one interest category
-- Skip generic AI hype, irrelevant topics, ads, and promotional content
-- relevance 5 = directly actionable for this user, 1 = loosely related
-- Keep summaries concise — 2 sentences max
-- Return ONLY valid JSON, no markdown fences, no commentary"""
+- ONLY include stories with a direct, clear match to an interest category
+- The story must be actionable or immediately useful — not just tangentially related
+- SKIP: cybersecurity news, hardware specs, social media features, company valuations
+- SKIP: generic model releases unless they directly affect the user's listed tools
+- SKIP: marketing/growth tips unless directly about monetising AI tools
+- SKIP: anything where the AI angle is incidental or surface-level
+- relevance 5 = directly actionable right now
+- relevance 4 = very useful, worth reading today
+- relevance 3 = interesting, worth a skim
+- relevance 1-2 = skip entirely, do not include
+- Return ONLY valid JSON array, no markdown, no commentary"""
 
-USER_PROMPT = """Interest categories:
+EXTRACT_USER = """User interests:
 {interests}
 
 Source: {source_name} ({source_type})
-Content:
+---
 {content}
+---
 
-Extract relevant stories and return a JSON array:
+Return a JSON array of relevant stories:
 [
   {{
-    "title": "story title",
-    "summary": "2-sentence summary",
-    "category": "exact category name from the list above",
-    "relevance": 1-5,
+    "title": "clear story title",
+    "summary": "2 sentences — what happened and why it matters to this user",
+    "category": "exact interest category name from the list above",
+    "relevance": 3-5,
     "source": "{source_name}"
   }}
 ]
 
-If no stories match, return an empty array: []"""
+If nothing clearly matches, return: []"""
+
+
+# ── Pass 2 prompt — deduplicate across all sources ────────────
+DEDUP_SYSTEM = """You are an editor reviewing a list of AI news stories
+that were collected from multiple sources. Many stories cover the same
+news event — your job is to merge duplicates into a single best entry.
+
+Rules:
+- Identify stories that cover the same underlying news event or announcement
+- Keep the version with the highest relevance score
+- If scores are equal, keep the version with the most informative summary
+- Merge the source attribution: list all sources that covered it
+- Do not add, invent, or change any factual content
+- Return ONLY valid JSON array, no markdown, no commentary"""
+
+DEDUP_USER = """Here are all extracted stories across all sources.
+Deduplicate them — merge stories about the same event into one entry,
+combining their sources.
+
+Stories:
+{stories_json}
+
+Return the deduplicated list as a JSON array:
+[
+  {{
+    "title": "story title",
+    "summary": "best 2-sentence summary",
+    "category": "interest category",
+    "relevance": 3-5,
+    "source": "Source A, Source B"
+  }}
+]"""
 
 
 def _build_interest_string(interests: list[dict]) -> str:
-    lines = []
-    for i in interests:
-        lines.append(f"- {i['name']}: {i['description'].strip()}")
-    return "\n".join(lines)
+    return "\n".join(
+        f"- {i['name']}: {i['description'].strip()}"
+        for i in interests
+    )
 
 
 def _parse_stories(raw: str, source_name: str) -> list[dict]:
@@ -83,11 +115,14 @@ def _parse_stories(raw: str, source_name: str) -> list[dict]:
         for s in stories:
             if not isinstance(s, dict):
                 continue
+            relevance = max(1, min(5, int(s.get("relevance", 3))))
+            if relevance < MIN_RELEVANCE:
+                continue
             result.append({
                 "title":     s.get("title", "").strip(),
                 "summary":   s.get("summary", "").strip(),
                 "category":  s.get("category", "General").strip(),
-                "relevance": max(1, min(5, int(s.get("relevance", 3)))),
+                "relevance": relevance,
                 "source":    s.get("source", source_name).strip(),
             })
         return result
@@ -99,31 +134,10 @@ def _chunk_list(lst: list, size: int) -> list[list]:
     return [lst[i:i + size] for i in range(0, len(lst), size)]
 
 
-def run_digest_chain(
-    sources: list[dict],
-    interests: list[dict],
-    api_key: str,
-) -> list[dict]:
-    """
-    Run all sources through Claude in small batches with delays.
-    Returns a flat list of story dicts sorted by relevance descending.
-    """
-    llm = ChatAnthropic(
-        model="claude-sonnet-4-6",
-        anthropic_api_key=api_key,
-        max_tokens=800,
-        temperature=0,
-    )
-
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", SYSTEM_PROMPT),
-        ("human", USER_PROMPT),
-    ])
-
-    chain = prompt | llm | StrOutputParser()
+def _pass1_extract(sources, interests, chain) -> list[dict]:
+    """Pass 1: extract relevant stories from each source independently."""
     interest_str = _build_interest_string(interests)
 
-    # Build inputs — cap body length to control token usage
     inputs = []
     for source in sources:
         inputs.append({
@@ -133,12 +147,9 @@ def run_digest_chain(
             "content":     source["body"][:MAX_BODY_CHARS],
         })
 
-    if not inputs:
-        return []
-
     batches = _chunk_list(list(zip(inputs, sources)), BATCH_SIZE)
-    print(f"  Processing {len(inputs)} sources in {len(batches)} batches "
-          f"({BATCH_DELAY}s pause between batches)...")
+    print(f"  Pass 1: extracting from {len(inputs)} sources "
+          f"in {len(batches)} batches ({BATCH_DELAY}s pause between)...")
 
     all_stories = []
 
@@ -157,7 +168,6 @@ def run_digest_chain(
         except Exception as e:
             print(f"  Warning: batch {batch_num} failed ({e}) — skipping")
             if batch_num < len(batches):
-                print(f"  Waiting {BATCH_DELAY}s before retrying next batch...")
                 time.sleep(BATCH_DELAY)
             continue
 
@@ -170,15 +180,71 @@ def run_digest_chain(
             print(f"  Waiting {BATCH_DELAY}s before next batch...")
             time.sleep(BATCH_DELAY)
 
-    # Deduplicate by title
-    seen_titles = set()
-    unique_stories = []
-    for story in all_stories:
-        title_key = story["title"].lower()[:50]
-        if title_key not in seen_titles:
-            seen_titles.add(title_key)
-            unique_stories.append(story)
+    return all_stories
 
+
+def _pass2_deduplicate(stories: list[dict], llm) -> list[dict]:
+    """Pass 2: send all stories to Claude to merge duplicates."""
+    if not stories:
+        return []
+
+    if len(stories) == 1:
+        return stories
+
+    print(f"\n  Pass 2: deduplicating {len(stories)} stories across all sources...")
+
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", DEDUP_SYSTEM),
+        ("human",  DEDUP_USER),
+    ])
+    chain = prompt | llm | StrOutputParser()
+
+    try:
+        raw = chain.invoke({
+            "stories_json": json.dumps(stories, indent=2, ensure_ascii=False)
+        })
+        deduped = _parse_stories(raw, "")
+        # Restore relevance scores (parse_stories normalises them)
+        print(f"  After dedup: {len(deduped)} unique stories "
+              f"(removed {len(stories) - len(deduped)} duplicates)")
+        return deduped
+    except Exception as e:
+        print(f"  Warning: dedup pass failed ({e}) — returning unmerged stories")
+        return stories
+
+
+def run_digest_chain(
+    sources: list[dict],
+    interests: list[dict],
+    api_key: str,
+) -> list[dict]:
+    """
+    Two-pass digest chain:
+      1. Extract relevant stories from each source (batched)
+      2. Deduplicate across sources (single Claude call)
+    Returns stories sorted by relevance descending.
+    """
+    llm = ChatAnthropic(
+        model="claude-sonnet-4-6",
+        anthropic_api_key=api_key,
+        max_tokens=1000,
+        temperature=0,
+    )
+
+    extract_prompt = ChatPromptTemplate.from_messages([
+        ("system", EXTRACT_SYSTEM),
+        ("human",  EXTRACT_USER),
+    ])
+    extract_chain = extract_prompt | llm | StrOutputParser()
+
+    # Pass 1 — extract
+    all_stories = _pass1_extract(sources, interests, extract_chain)
+    print(f"\n  Pass 1 complete: {len(all_stories)} stories before dedup")
+
+    # Pass 2 — deduplicate
+    unique_stories = _pass2_deduplicate(all_stories, llm)
+
+    # Final sort
     unique_stories.sort(key=lambda s: s["relevance"], reverse=True)
-    print(f"\n  Total unique stories: {len(unique_stories)}")
+    print(f"  Final digest: {len(unique_stories)} stories")
     return unique_stories
