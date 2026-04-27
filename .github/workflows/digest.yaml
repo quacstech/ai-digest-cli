@@ -26,6 +26,44 @@ jobs:
           echo '${{ secrets.GMAIL_CREDENTIALS }}' > credentials.json
           echo '${{ secrets.GMAIL_TOKEN }}' > token.json
 
+      - name: Create config
+        run: |
+          cat > config.yaml << 'EOF'
+          output_dir: ./output/
+          days: 7
+          interests:
+            - name: Vibe & agentic coding
+              description: >
+                AI-assisted coding tools, vibe coding, agentic coding workflows,
+                Claude Code, Cursor, Windsurf, Copilot, no-code/low-code builders.
+            - name: AI agents & automation
+              description: >
+                Multi-agent systems, agentic workflows, agent orchestration,
+                autonomous AI pipelines, agent frameworks.
+            - name: QA & testing
+              description: >
+                AI in quality assurance, automated testing, AI-assisted QA,
+                test automation tools, evaluation frameworks.
+          newsletters:
+            - sender: theneuron@newsletter.theneurondaily.com
+              name: The Neuron
+            - sender: news@daily.therundown.ai
+              name: The Rundown AI
+            - sender: dan@tldrnewsletter.com
+              name: TLDR AI
+            - sender: bensbites@substack.com
+              name: Ben's Bites
+            - sender: importai@substack.com
+              name: Import AI
+          web_sources:
+            - url: https://techcrunch.com/category/artificial-intelligence/
+              name: TechCrunch AI
+            - url: https://news.ycombinator.com
+              name: Hacker News
+            - url: https://simonwillison.net
+              name: Simon Willison
+          EOF
+
       - name: Run digest
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
