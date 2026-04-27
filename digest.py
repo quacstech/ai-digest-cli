@@ -28,9 +28,12 @@ def load_config(path: str) -> dict:
         cfg = yaml.safe_load(f)
 
     if not cfg.get("anthropic_api_key") or cfg["anthropic_api_key"] == "YOUR_ANTHROPIC_API_KEY_HERE":
-        print("\n  Error: anthropic_api_key not set in config.yaml")
-        print("  Get your key at: https://console.anthropic.com\n")
-        sys.exit(1)
+        # Fall back to environment variable (used in GitHub Actions)
+        env_key = os.environ.get("ANTHROPIC_API_KEY")
+        if not env_key:
+            print("\n  Error: anthropic_api_key not set in config.yaml or environment\n")
+            sys.exit(1)
+        cfg["anthropic_api_key"] = env_key
 
     if not cfg.get("interests"):
         print("\n  Error: no interests defined in config.yaml\n")
