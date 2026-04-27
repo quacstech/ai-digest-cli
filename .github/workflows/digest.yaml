@@ -1,0 +1,54 @@
+name: Weekly AI Digest
+
+on:
+  schedule:
+    - cron: '0 8 * * 1'   # every Monday at 8am UTC
+  workflow_dispatch:        # allows manual trigger from GitHub UI
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout digest app
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Inject Gmail credentials
+        run: |
+          echo '${{ secrets.GMAIL_CREDENTIALS }}' > credentials.json
+          echo '${{ secrets.GMAIL_TOKEN }}' > token.json
+
+      - name: Run digest
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python digest.py --output ./output/
+
+      - name: Checkout blog repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.BLOG_REPO }}
+          token: ${{ secrets.BLOG_REPO_PAT }}
+          path: blog
+
+      - name: Copy digest article to blog
+        run: |
+          mkdir -p blog/content/digest
+          cp ./output/*.md blog/content/digest/
+
+      - name: Commit and push to blog
+        run: |
+          cd blog
+          git config user.name  "AI Digest Bot"
+          git config user.email "digest-bot@users.noreply.github.com"
+          git add content/digest/
+          git diff --cached --quiet || git commit -m "digest $(date +%Y-%m-%d)"
+          git push
