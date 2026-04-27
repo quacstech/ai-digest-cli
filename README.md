@@ -1,11 +1,54 @@
 # AI Digest CLI
 
-A Python command-line tool that reads your Gmail newsletters, scrapes configured tech news pages, and generates a personalised AI digest as a Hugo-compatible Markdown article — filtered to your interests using Claude via LangChain.
+A Python CLI tool that reads your Gmail newsletters, scrapes configured 
+tech news pages, and generates a personalised AI digest as a Hugo-compatible 
+Markdown article — filtered to your interests using Claude via LangChain. 
+Runs automatically every Monday via GitHub Actions and publishes directly 
+to your Hugo blog.
 
 ```
 python digest.py
 ```
 → `content/digest/digest-2026-04-19.md` ready for Hugo.
+
+---
+
+## Automated publishing
+
+The app runs automatically every Monday at 6am UTC via GitHub Actions:
+
+1. GitHub spins up a fresh Ubuntu runner
+2. Injects your Gmail credentials and API key from repository secrets
+3. Runs the digest pipeline
+4. Commits the generated `.md` file to your Hugo blog repo
+5. Your blog deploys automatically
+
+To trigger manually: go to Actions tab → Weekly AI Digest → Run workflow.
+
+---
+
+## GitHub Actions setup
+
+To run automatically you need these repository secrets in your 
+`ai-digest-cli` repo (Settings → Secrets → Actions):
+
+| Secret | Value |
+|---|---|
+| `ANTHROPIC_API_KEY` | Your Anthropic API key |
+| `GMAIL_CREDENTIALS` | Contents of `credentials.json` |
+| `GMAIL_TOKEN` | Contents of `token.json` |
+| `BLOG_REPO_PAT` | Personal Access Token with `repo` + `workflow` scopes |
+
+And one repository variable:
+
+| Variable | Value |
+|---|---|
+| `BLOG_REPO` | `yourname/your-blog-repo` |
+
+
+The workflow runs every Monday at 5am UTC.
+To change the schedule edit the `cron` line in 
+`.github/workflows/digest.yaml`.
 
 ---
 
