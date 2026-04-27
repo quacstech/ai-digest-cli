@@ -86,9 +86,7 @@ You need a `credentials.json` file from Google Cloud. Do this once:
 1. Go to [console.cloud.google.com](https://console.cloud.google.com)
 2. Create a new project (e.g. `ai-digest`)
 3. Go to **APIs & Services → Library** → search **Gmail API** → Enable
-4. Go to **APIs & Services → OAuth consent screen** (or Google Auth Platform)
-   - Click **Get started** → fill in app name + email → Audience: **External**
-   - Under **Audience**, add your newsletter Gmail address as a test user
+4. Go to **Google Auth Platform** → click **Get started** → fill in app name + email → Audience: **External** → under **Audience** add your newsletter Gmail as a test user → click **Publish App** so the token never expires
 5. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**
    - Application type: **Desktop app**
    - Download the JSON → rename it `credentials.json` → place in this folder
@@ -143,10 +141,14 @@ python digest.py --config myconfig.yaml
 
 ```
 ai-digest-cli/
+├── .github/
+│   └── workflows/
+│       └── digest.yaml    ← GitHub Actions workflow
 ├── digest.py              ← Entry point — run this
 ├── config.yaml            ← Your config (gitignored)
 ├── config.example.yaml    ← Template to copy
 ├── gmail_reader.py        ← Gmail OAuth + thread fetching
+├── hugo_renderer.py       ← Hugo Markdown article renderer
 ├── web_scraper.py         ← BeautifulSoup URL scraper
 ├── digest_chain.py        ← LangChain + Claude pipeline
 ├── credentials.json       ← Google OAuth credentials (gitignored)
