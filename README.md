@@ -15,7 +15,7 @@ python digest.py
 
 ## Automated publishing
 
-The app runs automatically every Monday at 6am UTC via GitHub Actions:
+The app runs automatically every Monday at 4:13am UTC via GitHub Actions:
 
 1. GitHub spins up a fresh Ubuntu runner
 2. Injects your Gmail credentials and API key from repository secrets
@@ -46,7 +46,10 @@ And one repository variable:
 | `BLOG_REPO` | `yourname/your-blog-repo` |
 
 
-The workflow runs every Monday at 5am UTC.
+The workflow runs every Monday at 4:13am UTC — deliberately off the
+exact hour, since GitHub Actions queues scheduled workflows and
+exact-hour crons see the worst congestion. Even so, `schedule`-triggered
+workflows have no timing SLA and can still run late.
 To change the schedule edit the `cron` line in 
 `.github/workflows/digest.yaml`.
 
@@ -177,7 +180,7 @@ pytest -m "not network"   # skip them
 ```
 
 This also runs in CI via `.github/workflows/check-sources.yaml`, every Monday
-at 4am UTC — an hour before the digest workflow — so a blocked source is
+at 3:13am UTC — an hour before the digest workflow — so a blocked source is
 caught before it silently drops from that week's digest. Trigger it manually
 from the Actions tab → Check Source Accessibility → Run workflow.
 
