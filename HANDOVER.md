@@ -176,7 +176,7 @@ web_sources:
 | Product Hunt returns 403 | Known | Remove from config — always blocked |
 | TLDR sends multiple editions | Known | All fetched, Claude filters by relevance |
 | Node.js 20 deprecation warning | Minor | Not urgent until June 2026 — update `actions/checkout@v4` to v5 when available |
-| Digest publishes Tuesday not Monday | Under investigation | Cron set to Monday 5am UTC, timing unclear |
+| Publish time drifts 3-6h from schedule | Explained, mitigated | GH Actions `schedule` triggers have no timing SLA — run history showed the old exact-hour `0 5 * * 1` cron firing 27min-6h15m late. Moved to `13 4 * * 1` (off exact hour, less congested) in both workflows, but delay can still happen — not a code bug, article `date` field correctly reflects actual (possibly delayed) run time |
 
 ---
 
