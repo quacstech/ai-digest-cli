@@ -56,12 +56,10 @@ newsletters:
     name: Import AI
 
 # ── Web sources to scrape ─────────────────────
+# Note: VentureBeat (429) and Product Hunt (403) block scrapers and are
+# not included here — see HANDOVER.md known issues.
 web_sources:
   - url: https://techcrunch.com/category/artificial-intelligence/
     name: TechCrunch AI
-  - url: https://venturebeat.com/ai/
-    name: VentureBeat AI
   - url: https://news.ycombinator.com
     name: Hacker News
-  - url: https://www.producthunt.com
-    name: Product Hunt
