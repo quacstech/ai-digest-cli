@@ -2,7 +2,7 @@ name: Weekly AI Digest
 
 on:
   schedule:
-    - cron: '0 5 * * 1'   # every Monday at 5am UTC
+    - cron: '13 4 * * 1'  # every Monday at 4:13am UTC — off exact hour to dodge GH Actions congestion
   workflow_dispatch:        # allows manual trigger from GitHub UI
 
 jobs:
