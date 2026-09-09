@@ -55,7 +55,7 @@ ai-digest-cli/
 - Each source (newsletter or web page) is sent to Claude independently
 - Batched in groups of 3 with 20s delay between batches (rate limit: 30k tokens/min)
 - Claude scores each story 1-5 against user interests
-- Stories below relevance 2 are dropped
+- Stories with relevance below 3 (i.e. 1-2) are dropped
 
 ### Pass 2 — Deduplicate
 - All extracted stories sent to Claude in one call
