@@ -2,7 +2,7 @@ name: Check Source Accessibility
 
 on:
   schedule:
-    - cron: '0 4 * * 1'   # every Monday at 4am UTC — 1h before the digest run
+    - cron: '13 3 * * 1'  # every Monday at 3:13am UTC — 1h before the digest run, off exact hour
   workflow_dispatch:        # allows manual trigger from GitHub UI
 
 jobs:
