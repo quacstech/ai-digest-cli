@@ -10,7 +10,7 @@ anthropic_api_key: YOUR_ANTHROPIC_API_KEY_HERE
 # How many days back to scan
 days: 7
 
-# Where to save the output PDF
+# Where to save the output Markdown article
 output_dir: ./content/digest/
 
 # ── Your interest categories ──────────────────
