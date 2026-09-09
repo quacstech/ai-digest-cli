@@ -7,3 +7,4 @@ __pycache__/
 .env
 digests/
 .DS_Store
+.pytest_cache/

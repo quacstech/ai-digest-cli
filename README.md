@@ -159,6 +159,25 @@ ai-digest-cli/
 
 ---
 
+## Testing
+
+Check whether a URL is accessible to the scraper before adding it to `config.yaml`:
+
+```bash
+python check_source.py https://example.com/some-page
+python check_source.py --config config.example.yaml   # check every configured web source
+```
+
+Run the same check as an automated test suite over the sources in `config.example.yaml`:
+
+```bash
+pip install -r requirements-dev.txt
+pytest                    # runs live network checks
+pytest -m "not network"   # skip them
+```
+
+---
+
 ## Security
 
 - `credentials.json` and `token.json` are gitignored — never committed
