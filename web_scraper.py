@@ -15,6 +15,7 @@ HEADERS = {
     )
 }
 TIMEOUT = 10
+MIN_TEXT_CHARS = 100  # below this, assume the site blocked/starved the scraper
 
 
 def _extract_text(soup: BeautifulSoup, url: str) -> str:
@@ -55,6 +56,36 @@ def _extract_text(soup: BeautifulSoup, url: str) -> str:
     return "\n".join(p.get_text(strip=True) for p in paras[:40])
 
 
+def check_accessibility(url: str) -> dict:
+    """
+    Check whether a URL is reachable and yields enough text to be usable
+    as a scraping source. Does not raise — errors are reported in the result.
+
+    Returns: {url, accessible, status_code, chars_extracted, error}
+    """
+    try:
+        resp = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
+        resp.raise_for_status()
+        soup = BeautifulSoup(resp.text, "html.parser")
+        text = _extract_text(soup, url).strip()
+        return {
+            "url": url,
+            "accessible": len(text) >= MIN_TEXT_CHARS,
+            "status_code": resp.status_code,
+            "chars_extracted": len(text),
+            "error": None,
+        }
+    except requests.exceptions.Timeout:
+        return {"url": url, "accessible": False, "status_code": None,
+                "chars_extracted": 0, "error": "timed out"}
+    except requests.exceptions.HTTPError as e:
+        return {"url": url, "accessible": False, "status_code": e.response.status_code,
+                "chars_extracted": 0, "error": f"HTTP {e.response.status_code}"}
+    except Exception as e:
+        return {"url": url, "accessible": False, "status_code": None,
+                "chars_extracted": 0, "error": str(e)}
+
+
 def scrape_web_sources(sources: list[dict]) -> list[dict]:
     """
     Fetch and parse each configured web source.
@@ -73,7 +104,7 @@ def scrape_web_sources(sources: list[dict]) -> list[dict]:
             soup = BeautifulSoup(resp.text, "html.parser")
             text = _extract_text(soup, url).strip()
 
-            if len(text) < 100:
+            if len(text) < MIN_TEXT_CHARS:
                 print(f"  Warning: very little text extracted from {name} — site may block scrapers")
                 continue
 
