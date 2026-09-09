@@ -1,0 +1,25 @@
+name: Check Source Accessibility
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'   # every Monday at 4am UTC — 1h before the digest run
+  workflow_dispatch:        # allows manual trigger from GitHub UI
+
+jobs:
+  check-sources:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Check web source accessibility
+        run: pytest -m network -v

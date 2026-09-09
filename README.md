@@ -176,6 +176,11 @@ pytest                    # runs live network checks
 pytest -m "not network"   # skip them
 ```
 
+This also runs in CI via `.github/workflows/check-sources.yaml`, every Monday
+at 4am UTC — an hour before the digest workflow — so a blocked source is
+caught before it silently drops from that week's digest. Trigger it manually
+from the Actions tab → Check Source Accessibility → Run workflow.
+
 ---
 
 ## Security
